@@ -1,3 +1,4 @@
+export * from './form'
 export {
   RABadge,
   type RABadgeProps,
@@ -11,7 +12,6 @@ export {
   type RADialogAction,
   type RADialogProps,
 } from './ra-dialog'
-export * from './form'
 export {
   RADelta,
   type RAStat,
