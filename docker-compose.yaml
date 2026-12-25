@@ -1,1 +1,56 @@
-## add services like postgres and redis here
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: redis_automate
+      POSTGRES_PASSWORD: redis_automate
+      POSTGRES_DB: redis_automate
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U redis_automate -d redis_automate"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+  migrate:
+    build: .
+    image: redis-automate:local
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    working_dir: /app/migrate
+    command: ["./node_modules/.bin/prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: postgresql://redis_automate:redis_automate@postgres:5432/redis_automate
+
+  app:
+    build: .
+    image: redis-automate:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "3000:3000"
+    env_file: .env.local
+    environment:
+      DATABASE_URL: postgresql://redis_automate:redis_automate@postgres:5432/redis_automate
+      BETTER_AUTH_URL: http://localhost:3000
+
+volumes:
+  postgres-data:

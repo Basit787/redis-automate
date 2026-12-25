@@ -1,0 +1,107 @@
+// The connection string lives in prisma.config.ts. The client is generated into
+// node_modules (`pnpm db:generate`, also run on install) and imported from @prisma/client.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Better Auth core tables. Field names must match Better Auth's schema
+// (better-auth/db getAuthTables); table names are mapped to its defaults.
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
+
+  sessions         Session[]
+  accounts         Account[]
+  redisConnections RedisConnection[]
+
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------------------------------------------------------------------------
+// Saved Redis connections.
+//
+// The full Redis URL (which carries the password) is only ever stored in
+// `encryptedUrl`: AES-256-GCM with CONNECTION_ENCRYPTION_KEY, bound to
+// `${userId}:${id}` as associated data so a row can't be copied to another
+// user or connection. host/port/username/tls are kept in clear text purely
+// for display and are never enough to connect.
+// ---------------------------------------------------------------------------
+
+model RedisConnection {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  host            String
+  port            Int
+  username        String?
+  tls             Boolean   @default(false)
+  defaultDb       Int       @default(0)
+  encryptedUrl    String
+  lastConnectedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("redis_connection")
+}
